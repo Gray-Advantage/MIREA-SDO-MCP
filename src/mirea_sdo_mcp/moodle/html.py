@@ -69,7 +69,7 @@ def links(node: Tag, *, external_only: bool = False) -> list[dict[str, str]]:
     seen: set[str] = set()
     out: list[dict[str, str]] = []
     for a in node.select("a[href]"):
-        href = a["href"]
+        href = str(a["href"])
         if href.startswith(("#", "javascript:", "mailto:")):
             continue
         url = absolute(href)

@@ -74,7 +74,7 @@ def _write_cache(payload: dict[str, Any]) -> None:
 
 
 async def check_for_update(force: bool = False) -> dict[str, Any]:
-    """Спрашивает у GitHub последний релиз. Результат кэшируется на 6 часов."""
+    """Запрашивает последний релиз GitHub и кэширует его на UPDATE_CHECK_TTL."""
     global _last_check
 
     current = current_version()
@@ -100,7 +100,7 @@ async def check_for_update(force: bool = False) -> dict[str, Any]:
         }
 
     if resp.status_code == 404:
-        result = {
+        result: dict[str, Any] = {
             "current_version": current,
             "latest_version": None,
             "update_available": False,
@@ -205,7 +205,7 @@ def install_kind() -> tuple[str, Path | None]:
     """Определяет, как сервер установлен: ``uv-tool``, ``git`` или ``unknown``."""
     package_dir = Path(__file__).resolve().parent
 
-    if "uv/tools" in sys.prefix.replace("\\", "/"):
+    if (Path(sys.prefix) / "uv-receipt.toml").is_file() or "uv/tools" in sys.prefix.replace("\\", "/"):
         return "uv-tool", None
 
     root = package_dir.parent.parent  # src/mirea_sdo_mcp -> src -> корень
@@ -236,19 +236,23 @@ async def apply_update(ref: str | None = None) -> dict[str, Any]:
         source += f"@{ref}"
 
     if kind == "uv-tool":
-        steps = [["uv", "tool", "install", "--force", "--from", source, "mirea-sdo-mcp"]]
+        steps = [["uv", "tool", "install", "--force", "--refresh", source]]
         cwd = None
     elif kind == "git":
-        steps = [["git", "pull", "--ff-only"], ["uv", "sync"]]
+        if ref:
+            return {
+                "ok": False,
+                "install_kind": kind,
+                "message": "Для локального клона выбери ветку или тег вручную и выполни uv sync.",
+            }
+        steps = [["git", "pull", "--ff-only"], ["uv", "sync", "--locked"]]
         cwd = root
     else:
         return {
             "ok": False,
             "install_kind": kind,
-            "message": (
-                "Не удалось понять, как сервер установлен. Обнови вручную: "
-                f"uv tool install --force --from {source} mirea-sdo-mcp"
-            ),
+            "message": "Обнови сервер тем же способом, которым его запускали. "
+            "Для uvx обнови ссылку в настройках клиента и запусти uvx с --refresh.",
         }
 
     log: list[dict[str, Any]] = []
@@ -272,6 +276,7 @@ async def apply_update(ref: str | None = None) -> dict[str, Any]:
         "steps": log,
         "message": (
             "Обновление установлено. Чтобы новая версия заработала, "
-            "перезапусти MCP-сервер (в Claude Code — /mcp restart или перезапуск клиента)."
+            "перезапусти MCP-клиент. Для тестов проверь mirea-sdo-mcp --check-firefox "
+            "в том же окружении и при необходимости выполни --install-firefox."
         ),
     }

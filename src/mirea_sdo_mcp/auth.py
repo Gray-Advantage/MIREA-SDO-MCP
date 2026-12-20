@@ -14,7 +14,8 @@ import json
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, asdict
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
@@ -102,7 +103,7 @@ async def login_interactive(timeout_sec: float = 300.0) -> Session:
         from playwright.async_api import async_playwright
     except ImportError as exc:  # pragma: no cover - зависит от окружения
         raise AuthError(
-            "Playwright не установлен. Выполни: uv add playwright && uv run playwright install chromium"
+            "В окружении сервера нет Playwright. Переустанови mirea-sdo-mcp с зависимостями."
         ) from exc
 
     config.ensure_state_dir()
@@ -123,9 +124,15 @@ async def login_interactive(timeout_sec: float = 300.0) -> Session:
             return await pw.chromium.launch_persistent_context(**options)
 
         ctx = None
+        if config.BROWSER_CHANNELS == ("firefox",):
+            profile = config.STATE_DIR / "login-firefox"
+            profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+            ctx = await pw.firefox.launch_persistent_context(
+                user_data_dir=str(profile), headless=False, locale="ru-RU"
+            )
         # Сначала пробуем браузер, который уже стоит у пользователя: так не нужно
         # качать отдельный Chromium на сотни мегабайт.
-        for channel in config.BROWSER_CHANNELS:
+        for channel in config.BROWSER_CHANNELS if ctx is None else ():
             try:
                 ctx = await launch(channel)
                 break
@@ -145,7 +152,8 @@ async def login_interactive(timeout_sec: float = 300.0) -> Session:
                 except Exception as retry_exc:
                     raise AuthError(
                         "Не удалось запустить браузер даже после установки Chromium. "
-                        "Попробуй вручную: uv tool run --from mirea-sdo-mcp playwright install chromium\n"
+                        "Для входа через Firefox выполни mirea-sdo-mcp --install-firefox "
+                        "и задай SDO_BROWSER_CHANNELS=firefox в настройках MCP.\n"
                         f"Ошибка: {retry_exc}"
                     ) from retry_exc
 
@@ -220,7 +228,7 @@ async def _probe(ctx: Any) -> dict[str, Any] | None:
     return None
 
 
-def _extract_cookie(cookies: list[dict[str, Any]]) -> str | None:
+def _extract_cookie(cookies: Iterable[Mapping[str, object]]) -> str | None:
     host = config.BASE_URL.split("://", 1)[-1]
     for c in cookies:
         if c.get("name") != config.SESSION_COOKIE:

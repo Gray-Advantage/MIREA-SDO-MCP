@@ -8,3 +8,12 @@ build/
 *.egg-info/
 .env
 .mcp.json
+.DS_Store
+.codex/
+.mirea-sdo-mcp/
+quiz-diagnostics/
+quiz-firefox/
+login-firefox/
+browser-profile/
+session.json
+*.xpi

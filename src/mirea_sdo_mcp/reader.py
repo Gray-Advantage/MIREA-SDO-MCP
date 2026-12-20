@@ -34,17 +34,16 @@ async def read_file(
     max_chars: int = 20000,
 ) -> dict[str, Any]:
     """Читает файл постранично. Источник — ссылка в СДО либо локальный путь."""
-    if not url and not path:
-        raise SdoError("Укажи url (ссылку в СДО) или path (локальный файл).")
-
     if path:
         local = Path(path).expanduser()
         if not local.exists():
             raise SdoError(f"Файл не найден: {local}")
         source = str(local)
-    else:
+    elif url:
         local = await _fetch_to_cache(client, absolute(url))
         source = url
+    else:
+        raise SdoError("Укажи url (ссылку в СДО) или path (локальный файл).")
 
     extractor = _pick_extractor(local)
     all_pages = extractor(local)
@@ -124,8 +123,7 @@ def _parse_pages(spec: str | None, total: int) -> list[int]:
         else:
             raise SdoError(f"Не понимаю диапазон страниц: {part!r}. Примеры: 3, 1-5, 1,4,7-9")
 
-    seen: set[int] = set()
-    return [p for p in wanted if 1 <= p <= total and not (p in seen or seen.add(p))]
+    return [p for p in dict.fromkeys(wanted) if 1 <= p <= total]
 
 
 def _pick_extractor(path: Path) -> Callable[[Path], list[str]]:

@@ -58,7 +58,7 @@ async def get_submission_form(client: SdoClient, cmid: int) -> dict[str, Any]:
         )
 
     fields = {
-        i["name"]: i.get("value", "")
+        str(i["name"]): str(i.get("value", ""))
         for i in form.select("input[name]")
         if i.get("type") == "hidden"
     }

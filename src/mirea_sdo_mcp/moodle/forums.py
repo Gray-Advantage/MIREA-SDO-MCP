@@ -25,7 +25,8 @@ async def list_discussions(client: SdoClient, cmid: int) -> dict[str, Any]:
     discussions: list[dict[str, Any]] = []
     seen: set[int] = set()
     for a in soup.select('a[href*="discuss.php"]'):
-        match = _DISCUSSION_ID_RE.search(a["href"])
+        href = str(a["href"])
+        match = _DISCUSSION_ID_RE.search(href)
         if not match:
             continue
         did = int(match.group(1))
@@ -37,7 +38,7 @@ async def list_discussions(client: SdoClient, cmid: int) -> dict[str, Any]:
             {
                 "discussion_id": did,
                 "title": a.get_text(" ", strip=True),
-                "url": absolute(a["href"]),
+                "url": absolute(href),
                 "row": html.table_rows(row)[0] if row is not None else None,
             }
         )

@@ -1,7 +1,7 @@
 [project]
 name = "mirea-sdo-mcp"
-version = "0.2.2"
-description = "MCP-сервер для СДО РТУ МИРЭА (Moodle): дисциплины, материалы, файлы, задания и оценки — только на чтение"
+version = "0.3.0"
+description = "MCP-сервер для СДО РТУ МИРЭА (Moodle): дисциплины, материалы, задания, оценки и тесты в Firefox"
 readme = "README.md"
 license = "MIT"
 keywords = ["mcp", "moodle", "mirea", "sdo"]
@@ -13,25 +13,27 @@ dependencies = [
     "beautifulsoup4>=4.12",
     "httpx>=0.27",
     "lxml>=5.0",
-    "mcp[cli]>=1.2",
+    "mcp[cli]>=2.1.1,<3",
     "openpyxl>=3.1.5",
     "playwright>=1.48",
     "pypdf>=6.16.2",
     "python-docx>=1.2.0",
     "python-pptx>=1.0.2",
+    "websockets>=15",
 ]
 
 [project.scripts]
 mirea-sdo-mcp = "mirea_sdo_mcp.server:main"
 
 [build-system]
-requires = ["uv_build>=0.12.9,<0.13.0"]
+requires = ["uv_build>=0.12.9,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 
 [tool.pytest.ini_options]

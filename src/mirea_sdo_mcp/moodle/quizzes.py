@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..client import SdoClient, absolute
+from bs4 import BeautifulSoup
+
+from ..client import SdoClient, SdoError, absolute
 from . import html
 from .index import index
 
@@ -41,26 +43,26 @@ def parse_index(soup: Any, course_id: int) -> list[dict[str, Any]]:
                 "section": section,
                 "closes": _blank(values[2] if len(values) > 2 else ""),
                 "grade": _blank(values[3] if len(values) > 3 else ""),
-                "url": absolute(link["href"]) if link else None,
+                "url": absolute(f"/mod/quiz/view.php?id={match.group(1)}") if match else None,
                 "course_id": course_id,
             }
         )
     return [r for r in result if r["name"]]
 
 
-async def get_quiz(client: SdoClient, cmid: int) -> dict[str, Any]:
-    """Условия теста и попытки. Попытку не начинает — только читает страницу."""
-    info = await index.get(client, cmid)
+async def get_quiz(
+    client: SdoClient, cmid: int, course_id: int | None = None
+) -> dict[str, Any]:
+    """Читает условия теста, по возможности без полного индекса курсов."""
+    if course_id is None:
+        info = await index.get(client, cmid)
+    else:
+        quizzes = await list_quizzes(client, course_id)
+        match = next((item for item in quizzes if item["cmid"] == cmid), None)
+        if match is None:
+            raise SdoError(f"В курсе {course_id} нет доступного теста с cmid={cmid}.")
+        info = match
     soup = await client.get_html(f"/mod/quiz/view.php?id={int(cmid)}")
-    main = html.main_region(soup)
-
-    attempts: list[list[str]] = []
-    for table in soup.select('div[role="main"] table'):
-        rows = html.table_rows(table)
-        if rows and any("опыт" in " ".join(rows[0]).lower() or "Попыт" in c for c in rows[0]):
-            attempts = rows
-            break
-
     return {
         "cmid": int(cmid),
         "name": info["name"],
@@ -68,7 +70,41 @@ async def get_quiz(client: SdoClient, cmid: int) -> dict[str, Any]:
         "course_id": info["course_id"],
         "section": info.get("section"),
         "url": f"/mod/quiz/view.php?id={int(cmid)}",
-        "attempts_table": attempts,
+        **parse_view(soup),
+    }
+
+
+def parse_view(soup: BeautifulSoup) -> dict[str, Any]:
+    """В Moodle встречаются и отдельные карточки, и общая таблица попыток."""
+    main = html.main_region(soup)
+    button = soup.select_one(
+        'form[action$="/startattempt.php"]:not(#mod_quiz_preflight_form) button:not([disabled])'
+    )
+    attempts = []
+    for table in soup.select(".card table.quizreviewsummary"):
+        card = table.find_parent(class_="card")
+        if not card:
+            continue
+        review = card.select_one('form[action$="/review.php"] input[name="attempt"]')
+        value = str(review.get("value", "")) if review else ""
+        attempts.append(
+            {
+                "title": html.text_of(card.select_one(".card-title")),
+                "details": html.key_value_table(table),
+                "review_attempt_id": int(value) if value.isdecimal() else None,
+            }
+        )
+
+    legacy: list[list[str]] = []
+    for table in soup.select('div[role="main"] table:not(.quizreviewsummary)'):
+        rows = html.table_rows(table)
+        if rows and "попыт" in " ".join(rows[0]).lower():
+            legacy = rows
+            break
+    return {
+        "attempt_button": html.text_of(button) or None,
+        "attempts": attempts,
+        "attempts_table": legacy,
         "text": html.text_of(html.strip_noise(main)) if main is not None else "",
     }
 

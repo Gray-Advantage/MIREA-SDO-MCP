@@ -64,7 +64,7 @@ def _walk_folder(ul: Tag, prefix: list[str], out: list[dict[str, Any]]) -> None:
                 {
                     "name": filename,
                     "path": "/".join([*prefix, filename]),
-                    "url": absolute(link["href"]),
+                    "url": absolute(str(link["href"])),
                     "extension": Path(filename).suffix.lower().lstrip("."),
                 }
             )
@@ -128,11 +128,11 @@ async def assignment_files(client: SdoClient, cmid: int) -> list[dict[str, Any]]
     return _pluginfile_links(soup)
 
 
-def _pluginfile_links(soup: BeautifulSoup) -> list[dict[str, Any]]:
+def _pluginfile_links(soup: Tag) -> list[dict[str, Any]]:
     seen: set[str] = set()
     found: list[dict[str, Any]] = []
     for a in soup.select('a[href*="pluginfile.php"]'):
-        url = absolute(a["href"])
+        url = absolute(str(a["href"]))
         if url in seen:
             continue
         seen.add(url)

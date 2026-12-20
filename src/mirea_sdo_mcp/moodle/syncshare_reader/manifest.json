@@ -1,0 +1,13 @@
+{
+  "manifest_version": 2,
+  "name": "MIREA SDO MCP · SyncShare",
+  "description": "Чтение меню SyncShare в окне теста СДО. Работает локально.",
+  "version": "1.0",
+  "content_scripts": [
+    {
+      "matches": ["https://online-edu.mirea.ru/mod/quiz/attempt.php*"],
+      "js": ["menus.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
